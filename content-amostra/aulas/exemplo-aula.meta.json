@@ -1,0 +1,10 @@
+{
+  "_comment": "PLACEHOLDER — esquema de metadados esperado pela ingestao. Substitua pelos valores reais da aula.",
+  "modulo": 1,
+  "aula": 1,
+  "titulo": "Titulo da aula (placeholder)",
+  "professor": "Nome do professor",
+  "duracao_minutos": 0,
+  "tags": ["exemplo", "placeholder"],
+  "fonte": "LMS (capturado pelo usuario)"
+}

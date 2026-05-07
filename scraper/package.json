@@ -1,0 +1,14 @@
+{
+  "name": "cerebro-unipds-scraper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "scrape": "node scrape.js",
+    "convert": "python ../ingestion/vtt_to_md.py",
+    "all": "node scrape.js && python ../ingestion/vtt_to_md.py"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

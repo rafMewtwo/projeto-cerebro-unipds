@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cerebro</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #000;
+      color: #fff;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+    }
+    canvas { display: block; }
+
+    /* Header */
+    #header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+      padding: 16px 24px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, transparent 100%);
+      pointer-events: none;
+    }
+    #header h1 {
+      font-size: 20px; font-weight: 300; letter-spacing: 3px;
+      background: linear-gradient(90deg, #c4b5fd, #93c5fd, #6ee7b7);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    #header p { font-size: 11px; color: #444; margin-top: 2px; letter-spacing: 0.5px; }
+
+    /* Stats */
+    #stats {
+      position: fixed; top: 52px; left: 24px; z-index: 10;
+      font-size: 11px; color: #333; letter-spacing: 0.5px;
+    }
+
+    /* Legenda */
+    #legend {
+      position: fixed; bottom: 20px; left: 20px; z-index: 10;
+      background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; padding: 12px 16px;
+      font-size: 12px; backdrop-filter: blur(10px);
+    }
+    #legend h3 { font-size: 10px; color: #555; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 2px; }
+    .legend-item { display: flex; align-items: center; gap: 8px; margin: 5px 0; color: #aaa; }
+    .legend-dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+      box-shadow: 0 0 6px currentColor;
+    }
+
+    /* Tooltip */
+    #tooltip {
+      position: fixed; z-index: 20;
+      background: rgba(5,5,15,0.92); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px; padding: 14px 18px;
+      font-size: 13px; max-width: 400px;
+      pointer-events: none; display: none;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.7);
+      backdrop-filter: blur(20px);
+    }
+    #tooltip .tt-type {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+      padding: 2px 8px; border-radius: 4px; display: inline-block; margin-bottom: 6px;
+    }
+    #tooltip .tt-title { font-weight: 600; margin-bottom: 4px; }
+    #tooltip .tt-content { color: #888; font-size: 12px; line-height: 1.5; }
+    #tooltip .tt-link { color: #93c5fd; font-size: 11px; margin-top: 6px; display: block; }
+
+    /* Busca */
+    #search-panel {
+      position: fixed; top: 16px; right: 16px; z-index: 10;
+    }
+    #search-input {
+      background: rgba(10,10,20,0.7); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px; padding: 10px 18px; color: #fff;
+      font-size: 13px; width: 260px; outline: none;
+      backdrop-filter: blur(10px); transition: border-color 0.3s;
+    }
+    #search-input:focus { border-color: rgba(167,139,250,0.5); box-shadow: 0 0 20px rgba(167,139,250,0.1); }
+    #search-input::placeholder { color: #444; }
+
+    /* Online */
+    #online {
+      position: fixed; bottom: 20px; right: 20px; z-index: 10;
+      background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; padding: 12px 16px;
+      font-size: 12px; backdrop-filter: blur(10px);
+    }
+    #online h3 { font-size: 10px; color: #555; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 2px; }
+    .online-user { display: flex; align-items: center; gap: 6px; margin: 3px 0; color: #aaa; }
+    .online-pulse {
+      width: 6px; height: 6px; border-radius: 50%; background: #6ee7b7;
+      box-shadow: 0 0 8px #6ee7b7;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 8px #6ee7b7; }
+      50% { opacity: 0.4; box-shadow: 0 0 2px #6ee7b7; }
+    }
+
+    /* Toast */
+    .new-chunk-toast {
+      position: fixed; top: 60px; right: 20px; z-index: 20;
+      background: rgba(110, 231, 183, 0.1); border: 1px solid rgba(110, 231, 183, 0.3);
+      border-radius: 10px; padding: 10px 16px; font-size: 13px; color: #6ee7b7;
+      backdrop-filter: blur(10px);
+      animation: slideIn 0.3s ease, fadeOut 0.5s ease 3s forwards;
+    }
+    @keyframes slideIn { from { transform: translateX(100px); opacity: 0; } }
+    @keyframes fadeOut { to { opacity: 0; } }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h1>CEREBRO</h1>
+    <p>Grafo de conhecimento — busca semantica via RAG</p>
+  </div>
+
+  <div id="stats"></div>
+
+  <div id="search-panel">
+    <input id="search-input" type="text" placeholder="Buscar no universo..." />
+  </div>
+
+  <div id="tooltip"></div>
+
+  <div id="legend">
+    <h3>Legenda</h3>
+    <div class="legend-item"><div class="legend-dot" style="color:#c4b5fd; background:#c4b5fd"></div> Aulas</div>
+    <div class="legend-item"><div class="legend-dot" style="color:#93c5fd; background:#93c5fd"></div> Codigo</div>
+    <div class="legend-item"><div class="legend-dot" style="color:#6ee7b7; background:#6ee7b7"></div> Leituras</div>
+    <div class="legend-item"><div class="legend-dot" style="color:#fbbf24; background:#fbbf24"></div> Referencias</div>
+    <div class="legend-item"><div class="legend-dot" style="color:#f472b6; background:#f472b6"></div> Buscas (live)</div>
+  </div>
+
+  <div id="online">
+    <h3>Online agora</h3>
+    <div id="online-list"></div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script>
+  // ==========================================================================
+  //  Cerebro — THREE.js puro com Points + ShaderMaterial
+  //  1 draw call para todos os nos, 1 draw call para todas as edges
+  //  Escala para 10k+ chunks sem perda de FPS
+  // ==========================================================================
+
+  // ── Config ────────────────────────────────────────────────────────────────
+  const SUPABASE_URL = 'https://spucivaomoexyldlqwdx.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwdWNpdmFvbW9leHlsZGxxd2R4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwMTM1ODksImV4cCI6MjA5MzU4OTU4OX0.x2aHstEJKLc0I4vVLMjRKFzJxfLkGnE1H8sLqgkJCdU';
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const SCALE = 3; // multiplicador de coordenadas UMAP
+
+  const TYPE_COLORS = {
+    aula:       [0.77, 0.71, 0.99],
+    codigo:     [0.58, 0.77, 0.99],
+    leitura:    [0.43, 0.91, 0.72],
+    referencia: [0.98, 0.75, 0.14],
+  };
+  const TYPE_HEX = {
+    aula: '#c4b5fd', codigo: '#93c5fd', leitura: '#6ee7b7', referencia: '#fbbf24',
+  };
+
+  let userName = localStorage.getItem('cerebro_user') || 'Visitante-' + Math.random().toString(36).slice(2, 6);
+
+  // ── djb2 hash → cor HSL (multi-user) ──────────────────────────────────────
+  function djb2Hash(str) {
+    let hash = 5381;
+    for (let i = 0; i < str.length; i++) {
+      hash = ((hash << 5) + hash) + str.charCodeAt(i);
+      hash = hash & hash; // Convert to 32bit int
+    }
+    return Math.abs(hash);
+  }
+
+  function userColor(name) {
+    const h = djb2Hash(name) % 360;
+    return { h, s: 75, l: 65 };
+  }
+
+  function userColorRGB(name) {
+    const { h, s, l } = userColor(name);
+    // HSL to RGB
+    const a = s / 100 * Math.min(l / 100, 1 - l / 100);
+    const f = n => {
+      const k = (n + h / 30) % 12;
+      return l / 100 - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    };
+    return [f(0), f(8), f(4)];
+  }
+
+  function userColorHex(name) {
+    const [r, g, b] = userColorRGB(name);
+    const toHex = v => Math.round(v * 255).toString(16).padStart(2, '0');
+    return '#' + toHex(r) + toHex(g) + toHex(b);
+  }
+
+  // ── Data storage ──────────────────────────────────────────────────────────
+  let allChunks = [];       // { id, x, y, z, source_type, modulo, aula, heading, content, source_url, cluster_id }
+  let allEdgesRaw = [];     // { src_id, dst_id, weight }
+  let chunkIndexMap = {};   // id → index in allChunks
+
+  // ── THREE.js globals ──────────────────────────────────────────────────────
+  let scene, camera, renderer, controls;
+  let chunkPoints, chunkGeo, chunkMat;   // main chunks (Points)
+  let edgeLines, edgeGeo, edgeMat;       // static edges (LineSegments)
+  let bgStars;                            // background star field
+
+  // Query/user state
+  let queryPoints = null;     // THREE.Points for query user nodes
+  let queryEdgeLines = null;  // THREE.LineSegments for query+ripple links
+  let activeQueries = [];     // { id, userId, query, chunkIds, userPos, startTime, rippleLinks, phase }
+  const QUERY_LIFETIME = 60000;    // 60s
+  const RIPPLE_DELAY = 2500;       // 2.5s
+
+  // Highlight state
+  let highlightSet = new Set();
+  let highlightDecay = {};  // id → timestamp when highlight started
+
+  // Raycaster
+  const raycaster = new THREE.Raycaster();
+  raycaster.params.Points.threshold = 2.5;
+  const mouse = new THREE.Vector2();
+  let hoveredIndex = -1;
+  let lastMouseEvent = null;
+
+  // ── Shaders ───────────────────────────────────────────────────────────────
+
+  const CHUNK_VERTEX_SHADER = `
+    attribute float aSize;
+    attribute vec3 aColor;
+    attribute float aHighlight;
+
+    varying vec3 vColor;
+    varying float vHighlight;
+
+    uniform float uTime;
+    uniform float uPixelRatio;
+
+    void main() {
+      vColor = aColor;
+      vHighlight = aHighlight;
+
+      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+      float basePx = aSize * uPixelRatio;
+
+      // Highlighted nodes pulse bigger
+      float pulse = 1.0 + aHighlight * 0.4 * sin(uTime * 3.0 + position.x * 0.1);
+      float finalSize = basePx * (1.0 + aHighlight * 1.5) * pulse;
+
+      gl_PointSize = finalSize * (200.0 / -mvPosition.z);
+      gl_Position = projectionMatrix * mvPosition;
+    }
+  `;
+
+  const CHUNK_FRAGMENT_SHADER = `
+    varying vec3 vColor;
+    varying float vHighlight;
+
+    uniform float uTime;
+
+    void main() {
+      // Distance from center of point sprite
+      float d = length(gl_PointCoord - vec2(0.5));
+
+      // Discard outside circle
+      if (d > 0.5) discard;
+
+      // Glow: bright core fading to edge
+      float core = smoothstep(0.5, 0.0, d);      // full glow falloff
+      float bright = smoothstep(0.15, 0.0, d);    // bright inner core
+
+      // Mix: small white core blending into colored glow
+      vec3 white = vec3(1.0);
+      vec3 color = mix(vColor, white, bright * 0.5);
+
+      // Boost saturation of the color
+      color = mix(color, vColor * 1.3, 0.3);
+
+      // Opacity: strong core, soft edge
+      float alpha = core * (0.7 + vHighlight * 0.3);
+
+      // Extra bloom for highlighted nodes
+      alpha += vHighlight * bright * 0.6;
+
+      gl_FragColor = vec4(color, alpha);
+    }
+  `;
+
+  const QUERY_VERTEX_SHADER = `
+    attribute float aSize;
+    attribute vec3 aColor;
+    attribute float aPhase;
+
+    varying vec3 vColor;
+    varying float vPhase;
+
+    uniform float uTime;
+    uniform float uPixelRatio;
+
+    void main() {
+      vColor = aColor;
+      vPhase = aPhase;
+
+      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+
+      // Pulsing size
+      float pulse = 1.0 + 0.3 * sin(uTime * 2.5 + aPhase);
+      float finalSize = aSize * uPixelRatio * pulse;
+
+      gl_PointSize = finalSize * (200.0 / -mvPosition.z);
+      gl_Position = projectionMatrix * mvPosition;
+    }
+  `;
+
+  const QUERY_FRAGMENT_SHADER = `
+    varying vec3 vColor;
+    varying float vPhase;
+
+    uniform float uTime;
+
+    void main() {
+      float d = length(gl_PointCoord - vec2(0.5));
+      if (d > 0.5) discard;
+
+      // Strong glow falloff
+      float core = smoothstep(0.5, 0.0, d);
+      float bright = smoothstep(0.08, 0.0, d);
+
+      vec3 white = vec3(1.0);
+      vec3 color = mix(vColor * 1.5, white, bright * 0.95);
+
+      // Outer halo ring that pulses
+      float ring = smoothstep(0.42, 0.35, d) * smoothstep(0.25, 0.32, d);
+      float ringPulse = 0.5 + 0.5 * sin(uTime * 2.5 + vPhase);
+      color += vColor * ring * ringPulse * 1.5;
+
+      // Inner glow
+      float innerGlow = smoothstep(0.25, 0.05, d);
+      color += vColor * innerGlow * 0.4;
+
+      float alpha = core * 1.0 + bright * 0.5 + ring * ringPulse * 0.4;
+      alpha = min(alpha, 1.0);
+
+      gl_FragColor = vec4(color, alpha);
+    }
+  `;
+
+  // ── Load data from Supabase ───────────────────────────────────────────────
+  async function loadData() {
+    const [chunksRes, edgesRes] = await Promise.all([
+      sb.from('chunks').select('id, source_type, modulo, aula, heading_path, source_url, content, x, y, z, cluster_id, token_count'),
+      sb.from('edges').select('src_id, dst_id, weight'),
+    ]);
+
+    allChunks = (chunksRes.data || []).map((c, i) => {
+      const obj = {
+        id: c.id,
+        x: (c.x || 0) * SCALE,
+        y: (c.y || 0) * SCALE,
+        z: (c.z || 0) * SCALE,
+        source_type: c.source_type,
+        modulo: c.modulo,
+        aula: c.aula,
+        heading: c.heading_path?.[0] || c.source_type,
+        content: c.content?.substring(0, 200) || '',
+        source_url: c.source_url,
+        cluster_id: c.cluster_id ?? -1,
+        index: i,
+      };
+      chunkIndexMap[c.id] = i;
+      return obj;
+    });
+
+    allEdgesRaw = edgesRes.data || [];
+
+    return { chunks: allChunks, edges: allEdgesRaw };
+  }
+
+  // ── Build chunk Points (1 draw call) ──────────────────────────────────────
+  function buildChunkPoints(chunks) {
+    const count = chunks.length;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    const highlights = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const c = chunks[i];
+      positions[i * 3]     = c.x;
+      positions[i * 3 + 1] = c.y;
+      positions[i * 3 + 2] = c.z;
+
+      const col = TYPE_COLORS[c.source_type] || [0.5, 0.5, 0.5];
+      colors[i * 3]     = col[0];
+      colors[i * 3 + 1] = col[1];
+      colors[i * 3 + 2] = col[2];
+
+      sizes[i] = 6.0;
+      highlights[i] = 0.0;
+    }
+
+    chunkGeo = new THREE.BufferGeometry();
+    chunkGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    chunkGeo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+    chunkGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+    chunkGeo.setAttribute('aHighlight', new THREE.BufferAttribute(highlights, 1));
+
+    chunkMat = new THREE.ShaderMaterial({
+      vertexShader: CHUNK_VERTEX_SHADER,
+      fragmentShader: CHUNK_FRAGMENT_SHADER,
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: window.devicePixelRatio },
+      },
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+
+    chunkPoints = new THREE.Points(chunkGeo, chunkMat);
+    scene.add(chunkPoints);
+  }
+
+  // ── Build static edge LineSegments (1 draw call) ──────────────────────────
+  function buildEdgeLines(edges, chunks) {
+    const validEdges = edges.filter(e =>
+      chunkIndexMap[e.src_id] !== undefined && chunkIndexMap[e.dst_id] !== undefined
+    );
+
+    const count = validEdges.length;
+    const positions = new Float32Array(count * 6); // 2 vertices per line
+    const colors = new Float32Array(count * 6);
+
+    for (let i = 0; i < count; i++) {
+      const src = chunks[chunkIndexMap[validEdges[i].src_id]];
+      const dst = chunks[chunkIndexMap[validEdges[i].dst_id]];
+
+      positions[i * 6]     = src.x;
+      positions[i * 6 + 1] = src.y;
+      positions[i * 6 + 2] = src.z;
+      positions[i * 6 + 3] = dst.x;
+      positions[i * 6 + 4] = dst.y;
+      positions[i * 6 + 5] = dst.z;
+
+      // Very subtle blue — keep dim so nodes stand out
+      // Skip very long edges (outliers) that clutter the view
+      const dx = src.x - dst.x, dy = src.y - dst.y, dz = src.z - dst.z;
+      const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      const a = dist > 100 ? 0.005 : 0.02;
+      colors[i * 6]     = 0.4 * a;
+      colors[i * 6 + 1] = 0.55 * a;
+      colors[i * 6 + 2] = 1.0 * a;
+      colors[i * 6 + 3] = 0.4 * a;
+      colors[i * 6 + 4] = 0.55 * a;
+      colors[i * 6 + 5] = 1.0 * a;
+    }
+
+    edgeGeo = new THREE.BufferGeometry();
+    edgeGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    edgeGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    edgeMat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+
+    edgeLines = new THREE.LineSegments(edgeGeo, edgeMat);
+    scene.add(edgeLines);
+
+    return validEdges.length;
+  }
+
+  // ── Background star field ─────────────────────────────────────────────────
+  function addStarField() {
+    const count = 3000;
+    const geo = new THREE.BufferGeometry();
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3]     = (Math.random() - 0.5) * 2000;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 2000;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 2000;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xffffff, size: 0.8, transparent: true, opacity: 0.5, sizeAttenuation: true,
+    });
+    bgStars = new THREE.Points(geo, mat);
+    scene.add(bgStars);
+  }
+
+  // ── Query nodes (dynamic Points + LineSegments) ───────────────────────────
+
+  function rebuildQueryVisuals() {
+    // Remove old
+    if (queryPoints) { scene.remove(queryPoints); queryPoints.geometry.dispose(); queryPoints.material.dispose(); }
+    if (queryEdgeLines) { scene.remove(queryEdgeLines); queryEdgeLines.geometry.dispose(); queryEdgeLines.material.dispose(); }
+    queryPoints = null;
+    queryEdgeLines = null;
+
+    if (activeQueries.length === 0) return;
+
+    // -- Points for user nodes --
+    const qCount = activeQueries.length;
+    const qPositions = new Float32Array(qCount * 3);
+    const qColors = new Float32Array(qCount * 3);
+    const qSizes = new Float32Array(qCount);
+    const qPhases = new Float32Array(qCount);
+
+    for (let i = 0; i < qCount; i++) {
+      const q = activeQueries[i];
+      qPositions[i * 3]     = q.userPos.x;
+      qPositions[i * 3 + 1] = q.userPos.y;
+      qPositions[i * 3 + 2] = q.userPos.z;
+
+      const rgb = userColorRGB(q.userId);
+      qColors[i * 3]     = rgb[0];
+      qColors[i * 3 + 1] = rgb[1];
+      qColors[i * 3 + 2] = rgb[2];
+
+      qSizes[i] = 35.0;
+      qPhases[i] = Math.random() * Math.PI * 2;
+    }
+
+    const qGeo = new THREE.BufferGeometry();
+    qGeo.setAttribute('position', new THREE.BufferAttribute(qPositions, 3));
+    qGeo.setAttribute('aColor', new THREE.BufferAttribute(qColors, 3));
+    qGeo.setAttribute('aSize', new THREE.BufferAttribute(qSizes, 1));
+    qGeo.setAttribute('aPhase', new THREE.BufferAttribute(qPhases, 1));
+
+    const qMat = new THREE.ShaderMaterial({
+      vertexShader: QUERY_VERTEX_SHADER,
+      fragmentShader: QUERY_FRAGMENT_SHADER,
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: window.devicePixelRatio },
+      },
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+
+    queryPoints = new THREE.Points(qGeo, qMat);
+    scene.add(queryPoints);
+
+    // -- LineSegments for query + ripple links --
+    let totalLines = 0;
+    for (const q of activeQueries) {
+      totalLines += q.chunkIds.length;  // user→chunk links
+      if (q.rippleLinks) totalLines += q.rippleLinks.length;
+    }
+
+    if (totalLines === 0) return;
+
+    const lPositions = new Float32Array(totalLines * 6);
+    const lColors = new Float32Array(totalLines * 6);
+    let li = 0;
+
+    for (const q of activeQueries) {
+      const rgb = userColorRGB(q.userId);
+
+      // User → chunk links (colored by user)
+      for (const cid of q.chunkIds) {
+        const ci = chunkIndexMap[cid];
+        if (ci === undefined) continue;
+        const c = allChunks[ci];
+
+        lPositions[li * 6]     = q.userPos.x;
+        lPositions[li * 6 + 1] = q.userPos.y;
+        lPositions[li * 6 + 2] = q.userPos.z;
+        lPositions[li * 6 + 3] = c.x;
+        lPositions[li * 6 + 4] = c.y;
+        lPositions[li * 6 + 5] = c.z;
+
+        const opacity = 1.0;
+        lColors[li * 6]     = rgb[0] * opacity;
+        lColors[li * 6 + 1] = rgb[1] * opacity;
+        lColors[li * 6 + 2] = rgb[2] * opacity;
+        lColors[li * 6 + 3] = rgb[0] * opacity * 0.7;
+        lColors[li * 6 + 4] = rgb[1] * opacity * 0.7;
+        lColors[li * 6 + 5] = rgb[2] * opacity * 0.7;
+        li++;
+      }
+
+      // Ripple links (softer blue)
+      if (q.rippleLinks) {
+        for (const rl of q.rippleLinks) {
+          const si = chunkIndexMap[rl.src];
+          const di = chunkIndexMap[rl.dst];
+          if (si === undefined || di === undefined) continue;
+
+          lPositions[li * 6]     = allChunks[si].x;
+          lPositions[li * 6 + 1] = allChunks[si].y;
+          lPositions[li * 6 + 2] = allChunks[si].z;
+          lPositions[li * 6 + 3] = allChunks[di].x;
+          lPositions[li * 6 + 4] = allChunks[di].y;
+          lPositions[li * 6 + 5] = allChunks[di].z;
+
+          const ro = 0.3;
+          lColors[li * 6]     = 0.58 * ro;
+          lColors[li * 6 + 1] = 0.77 * ro;
+          lColors[li * 6 + 2] = 0.99 * ro;
+          lColors[li * 6 + 3] = 0.58 * ro * 0.5;
+          lColors[li * 6 + 4] = 0.77 * ro * 0.5;
+          lColors[li * 6 + 5] = 0.99 * ro * 0.5;
+          li++;
+        }
+      }
+    }
+
+    const lGeo = new THREE.BufferGeometry();
+    lGeo.setAttribute('position', new THREE.BufferAttribute(lPositions.slice(0, li * 6), 3));
+    lGeo.setAttribute('color', new THREE.BufferAttribute(lColors.slice(0, li * 6), 3));
+
+    const lMat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      linewidth: 1,
+    });
+
+    queryEdgeLines = new THREE.LineSegments(lGeo, lMat);
+    scene.add(queryEdgeLines);
+  }
+
+  // ── User position: fixed spots around the top ─────────────────────────────
+
+  const userPositionCache = {};
+
+  function getUserPosition(userId, targetChunks) {
+    if (userPositionCache[userId]) return userPositionCache[userId];
+
+    // Fixed Y above the graph, angle based on hash
+    const hash = djb2Hash(userId);
+    const angle = (hash % 360) * (Math.PI / 180);
+    const radius = 80;
+
+    // If we have target chunks, position above their centroid
+    let cx = 0, cy = 0, cz = 0;
+    if (targetChunks.length > 0) {
+      for (const c of targetChunks) {
+        cx += c.x; cy += c.y; cz += c.z;
+      }
+      cx /= targetChunks.length;
+      cy /= targetChunks.length;
+      cz /= targetChunks.length;
+    }
+
+    const pos = {
+      x: cx + Math.cos(angle) * radius,
+      y: cy + 60, // always above
+      z: cz + Math.sin(angle) * radius,
+    };
+
+    userPositionCache[userId] = pos;
+    return pos;
+  }
+
+  // ── Add query node (from Realtime) ────────────────────────────────────────
+
+  function addQueryNode(queryLog) {
+    const userId = queryLog.user_id || 'Anonimo';
+    const chunkIds = (queryLog.chunk_ids || []).filter(id => chunkIndexMap[id] !== undefined);
+    const queryId = queryLog.id || 'q-' + Date.now();
+
+    if (chunkIds.length === 0) return;
+
+    // Target chunks
+    const targetChunks = chunkIds.map(id => allChunks[chunkIndexMap[id]]);
+    const userPos = getUserPosition(userId, targetChunks);
+
+    // Highlight the searched chunks
+    for (const id of chunkIds) {
+      highlightSet.add(id);
+      highlightDecay[id] = Date.now();
+    }
+    updateHighlights();
+
+    const q = {
+      id: queryId,
+      userId,
+      query: queryLog.query,
+      chunkIds,
+      userPos,
+      startTime: Date.now(),
+      rippleLinks: null,
+      phase: 1,
+    };
+
+    activeQueries.push(q);
+    rebuildQueryVisuals();
+
+    showToast(userId, queryLog.query);
+
+    // Fly camera
+    const cx = targetChunks.reduce((s, c) => s + c.x, 0) / targetChunks.length;
+    const cy = targetChunks.reduce((s, c) => s + c.y, 0) / targetChunks.length;
+    const cz = targetChunks.reduce((s, c) => s + c.z, 0) / targetChunks.length;
+    flyCamera({ x: userPos.x + 40, y: userPos.y + 20, z: userPos.z + 40 }, { x: cx, y: cy, z: cz }, 2000);
+
+    // Phase 2: ripple after delay
+    setTimeout(() => {
+      if (!activeQueries.includes(q)) return;
+      const searchedSet = new Set(chunkIds);
+      const ripples = [];
+
+      for (const e of allEdgesRaw) {
+        if (ripples.length >= 15) break;
+        const hasSrc = searchedSet.has(e.src_id);
+        const hasDst = searchedSet.has(e.dst_id);
+        if ((hasSrc && !hasDst) || (!hasSrc && hasDst)) {
+          const neighborId = hasSrc ? e.dst_id : e.src_id;
+          if (chunkIndexMap[neighborId] === undefined) continue;
+          ripples.push({ src: hasSrc ? e.src_id : e.dst_id, dst: neighborId });
+
+          // Highlight neighbor
+          highlightSet.add(neighborId);
+          highlightDecay[neighborId] = Date.now();
+        }
+      }
+
+      q.rippleLinks = ripples;
+      q.phase = 2;
+      updateHighlights();
+      rebuildQueryVisuals();
+    }, RIPPLE_DELAY);
+
+    // Cleanup after lifetime
+    setTimeout(() => {
+      const idx = activeQueries.indexOf(q);
+      if (idx !== -1) activeQueries.splice(idx, 1);
+
+      // Remove highlights for this query's chunks
+      for (const id of chunkIds) {
+        highlightSet.delete(id);
+        delete highlightDecay[id];
+      }
+      if (q.rippleLinks) {
+        for (const rl of q.rippleLinks) {
+          highlightSet.delete(rl.dst);
+          delete highlightDecay[rl.dst];
+        }
+      }
+
+      delete userPositionCache[userId];
+      updateHighlights();
+      rebuildQueryVisuals();
+    }, QUERY_LIFETIME);
+  }
+
+  // ── Update highlight attribute on chunk Points ────────────────────────────
+
+  function updateHighlights() {
+    if (!chunkGeo) return;
+    const attr = chunkGeo.getAttribute('aHighlight');
+    for (let i = 0; i < allChunks.length; i++) {
+      attr.array[i] = highlightSet.has(allChunks[i].id) ? 1.0 : 0.0;
+    }
+    attr.needsUpdate = true;
+  }
+
+  // ── Camera animation ──────────────────────────────────────────────────────
+
+  let cameraAnim = null;
+
+  function flyCamera(targetPos, lookAt, duration) {
+    const startPos = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+    const startLookAt = controls.target.clone();
+    const startTime = Date.now();
+
+    cameraAnim = { startPos, targetPos, startLookAt, lookAt, startTime, duration };
+  }
+
+  function updateCameraAnim() {
+    if (!cameraAnim) return;
+    const elapsed = Date.now() - cameraAnim.startTime;
+    const t = Math.min(elapsed / cameraAnim.duration, 1);
+    const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // easeInOutQuad
+
+    camera.position.x = cameraAnim.startPos.x + (cameraAnim.targetPos.x - cameraAnim.startPos.x) * ease;
+    camera.position.y = cameraAnim.startPos.y + (cameraAnim.targetPos.y - cameraAnim.startPos.y) * ease;
+    camera.position.z = cameraAnim.startPos.z + (cameraAnim.targetPos.z - cameraAnim.startPos.z) * ease;
+
+    controls.target.x = cameraAnim.startLookAt.x + (cameraAnim.lookAt.x - cameraAnim.startLookAt.x) * ease;
+    controls.target.y = cameraAnim.startLookAt.y + (cameraAnim.lookAt.y - cameraAnim.startLookAt.y) * ease;
+    controls.target.z = cameraAnim.startLookAt.z + (cameraAnim.lookAt.z - cameraAnim.startLookAt.z) * ease;
+
+    if (t >= 1) cameraAnim = null;
+  }
+
+  // ── Tooltip ───────────────────────────────────────────────────────────────
+
+  const tooltip = document.getElementById('tooltip');
+  const typeLabels = { aula: 'Aula', codigo: 'Codigo', leitura: 'Leitura', referencia: 'Referencia' };
+
+  function showTooltip(chunk) {
+    if (!lastMouseEvent) return;
+    const color = TYPE_HEX[chunk.source_type] || '#fff';
+
+    tooltip.innerHTML = `
+      <span class="tt-type" style="background:${color}22; color:${color}">
+        ${typeLabels[chunk.source_type] || chunk.source_type}
+        ${chunk.modulo ? ` · Modulo ${chunk.modulo}` : ''}
+      </span>
+      <div class="tt-title">${chunk.heading}</div>
+      <div class="tt-content">${chunk.content}...</div>
+      ${chunk.source_url ? '<span class="tt-link">Clique para abrir</span>' : ''}
+    `;
+    tooltip.style.display = 'block';
+    tooltip.style.left = lastMouseEvent.clientX + 15 + 'px';
+    tooltip.style.top = lastMouseEvent.clientY + 15 + 'px';
+  }
+
+  function hideTooltip() {
+    tooltip.style.display = 'none';
+    hoveredIndex = -1;
+  }
+
+  // ── Toast ─────────────────────────────────────────────────────────────────
+
+  function showToast(userId, query) {
+    const color = userColorHex(userId);
+    const toast = document.createElement('div');
+    toast.className = 'new-chunk-toast';
+    toast.style.borderColor = color + '55';
+    toast.style.background = color + '15';
+    toast.style.color = color;
+    toast.textContent = `${userId} buscou: "${query}"`;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+  }
+
+  // ── Raycasting (hover + click) ────────────────────────────────────────────
+
+  function onMouseMove(e) {
+    lastMouseEvent = e;
+    mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+    if (tooltip.style.display === 'block') {
+      tooltip.style.left = e.clientX + 15 + 'px';
+      tooltip.style.top = e.clientY + 15 + 'px';
+    }
+  }
+
+  function doRaycast() {
+    if (!chunkPoints) return;
+
+    raycaster.setFromCamera(mouse, camera);
+    const intersects = raycaster.intersectObject(chunkPoints);
+
+    if (intersects.length > 0) {
+      const idx = intersects[0].index;
+      if (idx !== hoveredIndex) {
+        hoveredIndex = idx;
+        document.body.style.cursor = 'pointer';
+        showTooltip(allChunks[idx]);
+      }
+    } else {
+      if (hoveredIndex !== -1) {
+        hideTooltip();
+        document.body.style.cursor = 'default';
+      }
+    }
+  }
+
+  function onClick() {
+    if (hoveredIndex >= 0 && hoveredIndex < allChunks.length) {
+      const chunk = allChunks[hoveredIndex];
+      if (chunk.source_url) window.open(chunk.source_url, '_blank');
+    }
+  }
+
+  // ── Busca local ───────────────────────────────────────────────────────────
+
+  const searchInput = document.getElementById('search-input');
+
+  searchInput.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter') return;
+    const query = searchInput.value.trim();
+    if (!query) {
+      highlightSet.clear();
+      highlightDecay = {};
+      updateHighlights();
+      return;
+    }
+
+    const queryLower = query.toLowerCase();
+    highlightSet.clear();
+    highlightDecay = {};
+
+    allChunks.forEach(c => {
+      const text = `${c.heading} ${c.content}`.toLowerCase();
+      if (text.includes(queryLower)) {
+        highlightSet.add(c.id);
+        highlightDecay[c.id] = Date.now();
+      }
+    });
+
+    updateHighlights();
+
+    if (highlightSet.size > 0) {
+      const first = allChunks.find(c => highlightSet.has(c.id));
+      flyCamera(
+        { x: first.x + 40, y: first.y + 40, z: first.z + 40 },
+        { x: first.x, y: first.y, z: first.z },
+        1500
+      );
+    }
+
+    await sb.from('queries_log').insert({
+      query, user_id: userName,
+      chunk_ids: Array.from(highlightSet).slice(0, 10),
+    });
+  });
+
+  // ── Supabase Realtime ─────────────────────────────────────────────────────
+
+  function setupRealtime() {
+    sb.channel('chunks-realtime')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chunks' }, (payload) => {
+        const c = payload.new;
+        const idx = allChunks.length;
+        const newChunk = {
+          id: c.id,
+          x: (c.x || (Math.random() * 100 - 50)) * SCALE,
+          y: (c.y || (Math.random() * 100 - 50)) * SCALE,
+          z: (c.z || (Math.random() * 100 - 50)) * SCALE,
+          source_type: c.source_type, modulo: c.modulo, aula: c.aula,
+          heading: c.heading_path?.[0] || c.source_type,
+          content: c.content?.substring(0, 200) || '',
+          source_url: c.source_url, cluster_id: c.cluster_id ?? -1,
+          index: idx,
+        };
+        allChunks.push(newChunk);
+        chunkIndexMap[c.id] = idx;
+
+        // Rebuild chunk points geometry with new data
+        rebuildChunkGeometry();
+      })
+      .subscribe();
+
+    sb.channel('queries-realtime')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'queries_log' }, (payload) => {
+        addQueryNode(payload.new);
+      })
+      .subscribe();
+  }
+
+  function rebuildChunkGeometry() {
+    if (chunkPoints) {
+      scene.remove(chunkPoints);
+      chunkGeo.dispose();
+      chunkMat.dispose();
+    }
+    buildChunkPoints(allChunks);
+  }
+
+  // ── Presence ──────────────────────────────────────────────────────────────
+
+  function setupPresence() {
+    const channel = sb.channel('online-users', { config: { presence: { key: userName } } });
+    channel
+      .on('presence', { event: 'sync' }, () => renderOnlineUsers(channel.presenceState()))
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') await channel.track({ user: userName, joined_at: new Date().toISOString() });
+      });
+  }
+
+  function renderOnlineUsers(state) {
+    const list = document.getElementById('online-list');
+    list.innerHTML = Object.keys(state).map(u => {
+      const color = userColorHex(u);
+      return `<div class="online-user"><div class="online-pulse" style="background:${color};box-shadow:0 0 8px ${color}"></div><span>${u}</span></div>`;
+    }).join('');
+  }
+
+  // ── Main animation loop ───────────────────────────────────────────────────
+
+  const clock = new THREE.Clock();
+
+  function animate() {
+    requestAnimationFrame(animate);
+
+    const elapsed = clock.getElapsedTime();
+
+    // Update uniforms
+    if (chunkMat) chunkMat.uniforms.uTime.value = elapsed;
+    if (queryPoints) queryPoints.material.uniforms.uTime.value = elapsed;
+
+    // Camera animation
+    updateCameraAnim();
+
+    // Raycasting (every 3 frames for perf)
+    if (Math.floor(elapsed * 60) % 3 === 0) doRaycast();
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+
+  async function init() {
+    // Scene
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000005);
+    scene.fog = new THREE.FogExp2(0x000005, 0.0015);
+
+    // Camera
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 3000);
+    camera.position.set(0, 0, 250);
+
+    // Renderer
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.body.insertBefore(renderer.domElement, document.body.firstChild);
+
+    // Controls
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 20;
+    controls.maxDistance = 800;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.15; // slow ambient rotation via camera (not scene)
+
+    // Ambient light
+    scene.add(new THREE.AmbientLight(0x222244, 0.5));
+
+    // Load data
+    const data = await loadData();
+
+    document.getElementById('stats').textContent =
+      `${data.chunks.length} chunks · ${data.edges.length} edges · ${new Set(data.chunks.map(c => c.cluster_id)).size} clusters`;
+
+    // Build scene objects
+    addStarField();
+    buildChunkPoints(data.chunks);
+    const edgeCount = buildEdgeLines(data.edges, data.chunks);
+
+    // Events
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('click', onClick);
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (chunkMat) chunkMat.uniforms.uPixelRatio.value = window.devicePixelRatio;
+    });
+
+    // Start animation
+    animate();
+
+    // Realtime
+    setupRealtime();
+    setupPresence();
+
+    console.log(`Cerebro loaded: ${data.chunks.length} chunks, ${edgeCount} edges`);
+  }
+
+  init().catch(console.error);
+  </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "_comment": "PLACEHOLDER — esquema esperado pela ingestao. Substitua pelos links reais do curso.",
+  "referencias": [
+    {
+      "titulo": "Exemplo de referencia 1",
+      "url": "https://exemplo.com/artigo-1",
+      "tipo": "artigo",
+      "modulo": 1,
+      "tags": ["exemplo"]
+    },
+    {
+      "titulo": "Exemplo de referencia 2",
+      "url": "https://exemplo.com/video-2",
+      "tipo": "video",
+      "modulo": 2,
+      "tags": ["exemplo"]
+    }
+  ]
+}

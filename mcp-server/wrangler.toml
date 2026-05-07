@@ -1,0 +1,16 @@
+# Nome do Worker no Cloudflare
+# account_id = "<seu_account_id_da_cloudflare>"
+name = "cerebro-mcp"
+main = "src/index.ts"
+compatibility_date = "2025-05-07"
+compatibility_flags = ["nodejs_compat"]
+
+# Migration para deletar o Durable Object antigo
+[[migrations]]
+tag = "v2"
+deleted_classes = ["CerebroMCP"]
+
+# Variáveis de ambiente secretas (configurar via CLI no deploy):
+#   npx wrangler secret put SUPABASE_URL
+#   npx wrangler secret put SUPABASE_SERVICE_KEY
+#   npx wrangler secret put HF_API_TOKEN
